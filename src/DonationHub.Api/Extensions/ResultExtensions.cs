@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using DonationHub.Api.Infrastructure;
 using DonationHub.Domain.Common.Results;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,7 +17,7 @@ public static class ResultExtensions
             return controller.NoContent();
         }
 
-        return CreateProblemResult(result.Error, controller);
+        return ApiProblemDetails.ToObjectResult(result.Error, ApiProblemDetails.ResolveTraceId(controller.HttpContext));
     }
 
     public static IActionResult ToActionResult<T>(this Result<T> result, ControllerBase controller)
@@ -27,7 +27,7 @@ public static class ResultExtensions
             return controller.Ok(result.Value);
         }
 
-        return CreateProblemResult(result.Error, controller);
+        return ApiProblemDetails.ToObjectResult(result.Error, ApiProblemDetails.ResolveTraceId(controller.HttpContext));
     }
 
     public static IActionResult ToCreatedAtActionResult<T>(
@@ -41,33 +41,6 @@ public static class ResultExtensions
             return controller.CreatedAtAction(actionName, routeValues, result.Value);
         }
 
-        return CreateProblemResult(result.Error, controller);
-    }
-
-    private static IActionResult CreateProblemResult(Error error, ControllerBase controller)
-    {
-        var statusCode = (int)error.Type;
-        var traceId = Activity.Current?.Id ?? controller.HttpContext.TraceIdentifier;
-
-        var problemDetails = new ProblemDetails
-        {
-            Status = statusCode,
-            Type = $"https://httpstatuses.io/{statusCode}",
-            Title = error.Message
-        };
-
-        problemDetails.Extensions["code"] = error.Code;
-        problemDetails.Extensions["traceId"] = traceId;
-
-        if (error.ValidationErrors is not null && error.ValidationErrors.Count > 0)
-        {
-            problemDetails.Extensions["errors"] = error.ValidationErrors;
-        }
-
-        return new ObjectResult(problemDetails)
-        {
-            StatusCode = statusCode,
-            ContentTypes = { "application/problem+json" }
-        };
+        return ApiProblemDetails.ToObjectResult(result.Error, ApiProblemDetails.ResolveTraceId(controller.HttpContext));
     }
 }

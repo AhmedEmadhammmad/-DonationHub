@@ -25,4 +25,10 @@ public interface IGenericRepository<T> where T : class
     /// Marks an entity as deleted in memory for interception or physical removal.
     /// </summary>
     void Delete(T entity);
+
+    /// <summary>
+    /// Overrides the original value of a property used as a concurrency token (for example RowVersion).
+    /// The persistence layer applies it before saving so stale client tokens are detected.
+    /// </summary>
+    void SetOriginalValue<TProperty>(T entity, System.Linq.Expressions.Expression<Func<T, TProperty>> property, TProperty value);
 }

@@ -7,7 +7,7 @@ namespace DonationHub.Infrastructure.Persistence.Interceptors;
 /// <summary>
 /// Intercepts EF Core save operations to convert hard deletes of ISoftDeletable entities into soft deletes.
 /// </summary>
-public sealed class SoftDeleteInterceptor : SaveChangesInterceptor
+public sealed class SoftDeleteInterceptor(TimeProvider timeProvider) : SaveChangesInterceptor
 {
     /// <summary>
     /// Intercepts synchronous SaveChanges to mutate deleted entities into soft-deleted state.
@@ -35,7 +35,7 @@ public sealed class SoftDeleteInterceptor : SaveChangesInterceptor
     /// <summary>
     /// Updates the entity state from Deleted to Modified and sets deletion audit metadata.
     /// </summary>
-    private static void UpdateSoftDeletableEntities(DbContext? context)
+    private void UpdateSoftDeletableEntities(DbContext? context)
     {
         if (context is null)
             return;
@@ -46,7 +46,7 @@ public sealed class SoftDeleteInterceptor : SaveChangesInterceptor
             {
                 entry.State = EntityState.Modified;
                 entry.Entity.IsDeleted = true;
-                entry.Entity.DeletedAtUtc = DateTime.UtcNow;
+                entry.Entity.DeletedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
             }
         }
     }

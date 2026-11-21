@@ -23,8 +23,11 @@ public sealed class DeleteCategoryCommandHandler(
             return Result.Failure(CategoryErrors.NotFound);
         }
 
-        // CAT-04 / Invariant 10: Reject with 409 Conflict if category has active or completed campaigns
+        // CAT-04 / Invariant 10: Reject with 409 Conflict if category has active or completed campaigns.
+        // IgnoreQueryFilters keeps soft-deleted campaigns in the check so historical audit trails
+        // and the Category -> Campaign FK are never orphaned.
         var hasCampaigns = await context.Campaigns
+            .IgnoreQueryFilters()
             .AnyAsync(c => c.CategoryId == request.Id, cancellationToken);
 
         if (hasCampaigns)

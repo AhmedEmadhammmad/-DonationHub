@@ -1,6 +1,4 @@
 using DonationHub.Application.Common.Behaviors;
-using DonationHub.Application.Features.Auth.Services;
-using DonationHub.Application.Features.Categories.Services;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,10 +24,6 @@ public static class DependencyInjection
         });
 
         services.AddValidatorsFromAssembly(assembly);
-
-        // Keep Sprint 1 services active until feature slices are fully migrated
-        services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<ICategoryService, CategoryService>();
 
         return services;
     }

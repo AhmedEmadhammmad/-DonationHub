@@ -69,6 +69,12 @@ public static class CommonErrors
 {
     public static readonly Error RateLimited =
         new("Common.RateLimited", "Rate limit exceeded.", ErrorType.TooManyRequests);
+
+    public static readonly Error Unauthorized =
+        new("Common.Unauthorized", "Authentication is required to access this resource.", ErrorType.Unauthorized);
+
+    public static readonly Error Forbidden =
+        new("Common.Forbidden", "You do not have permission to access this resource.", ErrorType.Forbidden);
 }
 
 public static class FileErrors

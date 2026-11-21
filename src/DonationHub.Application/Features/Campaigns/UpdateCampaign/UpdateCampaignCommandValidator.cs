@@ -27,7 +27,7 @@ public sealed class UpdateCampaignCommandValidator : AbstractValidator<UpdateCam
             .NotEmpty().WithMessage("English description is required.");
 
         RuleFor(x => x.GoalAmount)
-            .GreaterThan(0).WithMessage("Goal amount must be strictly greater than zero.");
+            .GreaterThanOrEqualTo(0.01m).WithMessage("Goal amount must be at least 0.01.");
 
         RuleFor(x => x.CategoryId)
             .NotEmpty().WithMessage("Category ID is required.");

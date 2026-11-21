@@ -55,4 +55,18 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
         ArgumentNullException.ThrowIfNull(entity);
         _dbSet.Remove(entity);
     }
+
+    /// <summary>
+    /// Overrides the original value of a concurrency-token property before saving.
+    /// </summary>
+    public virtual void SetOriginalValue<TProperty>(
+        T entity,
+        System.Linq.Expressions.Expression<Func<T, TProperty>> property,
+        TProperty value)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(property);
+
+        _context.Entry(entity).Property(property).OriginalValue = value;
+    }
 }

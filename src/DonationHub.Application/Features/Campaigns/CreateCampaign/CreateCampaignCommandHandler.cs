@@ -4,7 +4,6 @@ using DonationHub.Domain.Common.Errors;
 using DonationHub.Domain.Common.Results;
 using DonationHub.Domain.Entities;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace DonationHub.Application.Features.Campaigns.CreateCampaign;
 
@@ -13,17 +12,15 @@ namespace DonationHub.Application.Features.Campaigns.CreateCampaign;
 /// </summary>
 public sealed class CreateCampaignCommandHandler(
     IGenericRepository<Campaign> repository,
-    IAppDbContext context,
+    IGenericRepository<Category> categoryRepository,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IRequestHandler<CreateCampaignCommand, Result<CampaignAdminDto>>
 {
     public async Task<Result<CampaignAdminDto>> Handle(CreateCampaignCommand request, CancellationToken cancellationToken)
     {
-        var categoryExists = await context.Categories
-            .AsNoTracking()
-            .AnyAsync(c => c.Id == request.CategoryId, cancellationToken);
+        var category = await categoryRepository.GetByIdAsync(request.CategoryId, cancellationToken);
 
-        if (!categoryExists)
+        if (category is null)
         {
             return Result.Failure<CampaignAdminDto>(CategoryErrors.NotFound);
         }

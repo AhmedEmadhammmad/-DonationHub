@@ -225,6 +225,48 @@ The following architectural decisions are deliberately designed to ensure high p
 
 ---
 
+### 8. Sprint 2 Architectural Deliverables & Design Rationale
+
+DonationHub Sprint 2 transitions the platform into a use-case-driven architecture powered by **CQRS with MediatR**, the **Result Pattern**, **RFC 9457 ProblemDetails**, **Optimistic Concurrency**, and comprehensive **Unit Testing**:
+
+#### 1. CQRS Pattern & Vertical Slices (Task 1)
+- Every feature is completely encapsulated into its own vertical slice folder containing: Command/Query, Handler, Validator, and DTOs.
+- **Read/Write Split Rationale (SRS §3.3 Rule 5):**
+  - **Commands (Write-Path):** Route through `IGenericRepository<T>` and `IUnitOfWork` to load tracked aggregates, enforce domain invariants inside entity methods, and commit transactional state changes via `SaveChangesAsync`.
+  - **Queries (Read-Path):** Intentionally bypass repositories and query `IAppDbContext` directly with `.AsNoTracking()` and LINQ `.Select()` projections. This eliminates Entity Framework change-tracker memory allocation, avoids loading unneeded columns, and yields maximum query throughput and execution speed.
+
+#### 2. Cooperative Cancellation & TimeProvider (Task 2)
+- `CancellationToken` is accepted across all controller actions and forwarded through MediatR pipeline behaviors down to EF Core async queries, gracefully aborting server-side query work if clients disconnect (`HttpContext.RequestAborted`).
+- Direct invocation of `DateTime.UtcNow` is strictly forbidden across application handlers and domain entities. The system relies on `TimeProvider.System` (registered in DI) and `FakeTimeProvider` in unit tests, ensuring complete determinism in temporal tests.
+
+#### 3. Optimistic Concurrency Control (Task 3 & CMP-10)
+- `Campaign` entity includes a `byte[] RowVersion` concurrency token configured with `.IsRowVersion()` in EF Core.
+- During updates (`PUT /api/v1/campaigns/{id}`), incoming client `RowVersion` is bound as the original value. Concurrent updates catch `DbUpdateConcurrencyException` in `UpdateCampaignCommandHandler` and map it cleanly to `CampaignErrors.ConcurrencyConflict` (HTTP 409 Conflict).
+
+#### 4. Result Pattern & Domain Error Catalogue (Task 4)
+- Business failures are returned as explicit domain data rather than thrown exceptions using `Result` and `Result<T>`.
+- The `ErrorCatalogue` exposes all 20 static error codes and HTTP mappings defined in SRS §6.1 across Authentication, Categories, Campaigns, Donations, and Validation.
+- `ResultExtensions.ToActionResult` seamlessly converts `Result` domain outcomes into proper RESTful responses (200, 201, 204, 400, 401, 403, 404, 409, 422).
+
+#### 5. Automatic Validation Pipeline (Task 5)
+- `ValidationBehavior<TRequest, TResponse>` intercepts all MediatR requests before reaching handlers.
+- When input validation fails, it short-circuits execution, aggregates field-level errors into a dictionary, and returns `ValidationErrors.Failed` (400 Bad Request) without invoking handlers.
+
+#### 6. RFC 9457 ProblemDetails & Global Exception Handling (Task 6)
+- `GlobalExceptionHandler` implements ASP.NET Core `IExceptionHandler` to intercept unhandled server errors.
+- Formats responses compliant with RFC 9457 `application/problem+json`, including `traceId`, `title`, `status`, and sanitized error details without leaking database internals.
+
+#### 7. Campaigns Module (Task 7)
+- Rich domain entity enforcing 10 domain invariants (CMP-01 through CMP-11).
+- Bilingual data selection based on `Accept-Language` headers (`ar` / `en`) for public endpoints and full bilingual details for admin endpoints.
+- Real-time computation of `ProgressPercent` (capped at 100%) and `DaysLeft` (relative to `TimeProvider`, never negative).
+
+#### 8. Automated Unit Testing (Task 8)
+- Test suite implemented in `tests/DonationHub.UnitTests` using **xUnit**, **Moq [4.18.4]**, **FluentAssertions [7.0.0]**, and `Microsoft.Extensions.TimeProvider.Testing`.
+- 69 automated unit tests verifying all 16 suggested test cases from the Sprint 2 Task Guide (Domain Invariants, Calculations, Validators, Handlers, Concurrency, and Behaviors) with 100% pass rate.
+
+---
+
 ## 📡 API Endpoints Reference
 
 ### 🔐 Authentication & Identity (`/api/v1/auth`)
@@ -250,19 +292,30 @@ The following architectural decisions are deliberately designed to ensure high p
 | `PUT` | `/api/v1/categories/{id}` | `Role: Admin` | Update an existing category |
 | `DELETE` | `/api/v1/categories/{id}` | `Role: Admin` | Soft-delete a category (Guarded by Invariant 10, returns 409 if campaigns exist) |
 
+### 🎯 Campaigns (`/api/v1/campaigns`)
+| Method | Endpoint | Authorization | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/campaigns` | Anonymous | Retrieve active campaigns (Localized via Accept-Language) |
+| `GET` | `/api/v1/campaigns/success-stories` | Anonymous | Retrieve completed campaigns (Success Stories) |
+| `GET` | `/api/v1/campaigns/{id}` | Anonymous | Retrieve campaign details with computed progress and days left |
+| `POST` | `/api/v1/campaigns` | `Role: Admin` | Create a new campaign (CMP-01) |
+| `PUT` | `/api/v1/campaigns/{id}` | `Role: Admin` | Update campaign with RowVersion optimistic concurrency (CMP-02, CMP-10) |
+| `DELETE` | `/api/v1/campaigns/{id}` | `Role: Admin` | Soft-delete a campaign (Guarded against campaigns with donations) |
+
 ---
 
-## 🧪 Smoke Tests
+## 🧪 Unit & Integration Testing
 
-The solution passes standard .NET build and smoke test execution:
+The unit testing project is executed via:
 ```bash
-dotnet test DonationHub.slnx
+dotnet test tests/DonationHub.UnitTests/DonationHub.UnitTests.csproj
 ```
+Results: **69 tests passing (0 failures, 0 skipped)**.
 
 ---
 
 ## 🏷️ Sprint Submission Note
 
-- **Sprint:** Sprint 1 - DonationHub Foundation
-- **Git Submission Protocol:** Delivery tag `sprint-1`.
+- **Sprint 1 Submission:** Delivery tag `sprint-1`.
+- **Sprint 2 Submission:** Delivery tag `sprint-2`.
 - **Commit History:** Follows [Conventional Commits](https://www.conventionalcommits.org/) standards.

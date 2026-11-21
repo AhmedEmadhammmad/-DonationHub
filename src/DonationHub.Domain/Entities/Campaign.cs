@@ -54,8 +54,10 @@ public class Campaign : ISoftDeletable
 
         ValidateText(titleAr, titleEn, descriptionAr, descriptionEn);
 
-        // Domain Invariant 1: GoalAmount > 0
-        if (goalAmount <= 0)
+        // Domain Invariant 1: GoalAmount > 0. Validate the normalized (2-decimal) value,
+        // otherwise values such as 0.001 pass the check and get persisted as 0.00.
+        var normalizedGoalAmount = decimal.Round(goalAmount, 2, MidpointRounding.AwayFromZero);
+        if (normalizedGoalAmount <= 0)
             throw new DomainException("Campaign goal amount must be strictly greater than zero.");
 
         // Domain Invariant 2: EndDate > nowUtc
@@ -69,7 +71,7 @@ public class Campaign : ISoftDeletable
             TitleEn = titleEn.Trim(),
             DescriptionAr = descriptionAr.Trim(),
             DescriptionEn = descriptionEn.Trim(),
-            GoalAmount = decimal.Round(goalAmount, 2, MidpointRounding.AwayFromZero),
+            GoalAmount = normalizedGoalAmount,
             RaisedAmount = 0.00m,
             EndDate = endDateUtc,
             CategoryId = categoryId,
@@ -96,11 +98,13 @@ public class Campaign : ISoftDeletable
         EnsureNotFinished();
         ValidateText(titleAr, titleEn, descriptionAr, descriptionEn);
 
-        if (newGoalAmount <= 0)
+        var normalizedGoalAmount = decimal.Round(newGoalAmount, 2, MidpointRounding.AwayFromZero);
+
+        if (normalizedGoalAmount <= 0)
             throw new DomainException("Campaign goal amount must be strictly greater than zero.");
 
-        if (newGoalAmount < RaisedAmount)
-            throw new DomainException($"Cannot lower GoalAmount ({newGoalAmount:0.00}) below already RaisedAmount ({RaisedAmount:0.00}).");
+        if (normalizedGoalAmount < RaisedAmount)
+            throw new DomainException($"Cannot lower GoalAmount ({normalizedGoalAmount:0.00}) below already RaisedAmount ({RaisedAmount:0.00}).");
 
         if (newEndDateUtc <= nowUtc)
             throw new DomainException("New end date must be strictly in the future.");
@@ -112,7 +116,7 @@ public class Campaign : ISoftDeletable
         TitleEn = titleEn.Trim();
         DescriptionAr = descriptionAr.Trim();
         DescriptionEn = descriptionEn.Trim();
-        GoalAmount = decimal.Round(newGoalAmount, 2, MidpointRounding.AwayFromZero);
+        GoalAmount = normalizedGoalAmount;
         EndDate = newEndDateUtc;
         CategoryId = newCategoryId;
         UpdatedAt = nowUtc;
@@ -170,13 +174,15 @@ public class Campaign : ISoftDeletable
     {
         EnsureNotFinished();
 
-        if (newGoalAmount <= 0)
+        var normalizedGoalAmount = decimal.Round(newGoalAmount, 2, MidpointRounding.AwayFromZero);
+
+        if (normalizedGoalAmount <= 0)
             throw new DomainException("Campaign goal amount must be strictly greater than zero.");
 
-        if (newGoalAmount < RaisedAmount)
-            throw new DomainException($"Cannot lower GoalAmount ({newGoalAmount:0.00}) below already RaisedAmount ({RaisedAmount:0.00}).");
+        if (normalizedGoalAmount < RaisedAmount)
+            throw new DomainException($"Cannot lower GoalAmount ({normalizedGoalAmount:0.00}) below already RaisedAmount ({RaisedAmount:0.00}).");
 
-        GoalAmount = decimal.Round(newGoalAmount, 2, MidpointRounding.AwayFromZero);
+        GoalAmount = normalizedGoalAmount;
         UpdatedAt = nowUtc;
 
         // If goal is now <= raised amount, complete it

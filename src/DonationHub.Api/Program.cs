@@ -4,9 +4,11 @@ using DonationHub.Api.Infrastructure;
 using DonationHub.Api.Transformers;
 using DonationHub.Application;
 using DonationHub.Application.Common.Options;
+using DonationHub.Domain.Common.Errors;
 using DonationHub.Infrastructure;
 using DonationHub.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
@@ -66,11 +68,57 @@ builder.Services.AddAuthentication(options =>
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
+
+    // Authentication failures must also be RFC 9457 ProblemDetails with code + traceId.
+    options.Events = new JwtBearerEvents
+    {
+        OnChallenge = async context =>
+        {
+            context.HandleResponse();
+
+            if (!context.Response.HasStarted)
+            {
+                context.Response.Headers.Append("WWW-Authenticate", "Bearer");
+                await ApiProblemDetails.WriteAsync(context.HttpContext, CommonErrors.Unauthorized);
+            }
+        },
+        OnForbidden = context =>
+            ApiProblemDetails.WriteAsync(context.HttpContext, CommonErrors.Forbidden)
+    };
 });
 
 builder.Services.AddAuthorization();
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Model-binding / malformed-payload failures bypass the Result pipeline.
+        // Normalize them to the same ProblemDetails shape as every other error.
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState
+                .Where(entry => entry.Value?.Errors.Count > 0)
+                .ToDictionary(
+                    entry => entry.Key,
+                    entry => entry.Value!.Errors
+                        .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage)
+                            ? "The supplied value is invalid."
+                            : error.ErrorMessage)
+                        .Distinct()
+                        .ToArray());
+
+            var problemDetails = ApiProblemDetails.Build(
+                ValidationErrors.Failed,
+                errors,
+                ApiProblemDetails.ResolveTraceId(context.HttpContext));
+
+            return new ObjectResult(problemDetails)
+            {
+                StatusCode = problemDetails.Status,
+                ContentTypes = { ApiProblemDetails.ContentType }
+            };
+        };
+    });
 
 // Configure OpenAPI 3.1 with Bearer Security Scheme Transformer
 builder.Services.AddOpenApi(options =>

@@ -14,7 +14,7 @@ namespace DonationHub.Application.Features.Campaigns.UpdateCampaign;
 /// </summary>
 public sealed class UpdateCampaignCommandHandler(
     IGenericRepository<Campaign> repository,
-    IAppDbContext context,
+    IGenericRepository<Category> categoryRepository,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IRequestHandler<UpdateCampaignCommand, Result<CampaignAdminDto>>
 {
@@ -46,11 +46,9 @@ public sealed class UpdateCampaignCommandHandler(
             return Result.Failure<CampaignAdminDto>(CampaignErrors.GoalBelowRaised);
         }
 
-        var categoryExists = await context.Categories
-            .AsNoTracking()
-            .AnyAsync(c => c.Id == request.CategoryId, cancellationToken);
+        var category = await categoryRepository.GetByIdAsync(request.CategoryId, cancellationToken);
 
-        if (!categoryExists)
+        if (category is null)
         {
             return Result.Failure<CampaignAdminDto>(CategoryErrors.NotFound);
         }
@@ -71,7 +69,7 @@ public sealed class UpdateCampaignCommandHandler(
             try
             {
                 var originalBytes = Convert.FromBase64String(request.RowVersion);
-                context.Entry(campaign).Property(c => c.RowVersion).OriginalValue = originalBytes;
+                repository.SetOriginalValue(campaign, c => c.RowVersion, originalBytes);
             }
             catch (FormatException)
             {

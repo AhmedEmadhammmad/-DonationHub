@@ -16,14 +16,16 @@ namespace DonationHub.Infrastructure.Security;
 public class JwtTokenService : ITokenService
 {
     private readonly JwtOptions _jwtOptions;
+    private readonly TimeProvider _timeProvider;
     private readonly SymmetricSecurityKey _signingKey;
 
     /// <summary>
     /// Initializes JwtTokenService with validated JWT configuration options.
     /// </summary>
-    public JwtTokenService(IOptions<JwtOptions> jwtOptions)
+    public JwtTokenService(IOptions<JwtOptions> jwtOptions, TimeProvider timeProvider)
     {
         _jwtOptions = jwtOptions?.Value ?? throw new ArgumentNullException(nameof(jwtOptions));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.SecretKey));
     }
 
@@ -51,7 +53,7 @@ public class JwtTokenService : ITokenService
             Subject = new ClaimsIdentity(claims),
             Issuer = _jwtOptions.Issuer,
             Audience = _jwtOptions.Audience,
-            Expires = DateTime.UtcNow.AddMinutes(_jwtOptions.ExpiryMinutes),
+            Expires = _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(_jwtOptions.ExpiryMinutes),
             SigningCredentials = credentials
         };
 
