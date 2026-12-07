@@ -1,11 +1,11 @@
-using DonationHub.Application.Features.Campaigns.Dtos;
+using DonationHub.Domain.Common;
 using DonationHub.UnitTests.TestSupport;
 using FluentAssertions;
 
 namespace DonationHub.UnitTests.Application.Common;
 
 /// <summary>
-/// Unit tests for computed campaign metrics (CMP-05) â€” Sprint 2 tests 5 and 6.
+/// Unit tests for computed campaign metrics (CMP-05) — Sprint 2 tests 5 and 6.
 /// </summary>
 public class CalculationTests
 {
@@ -16,10 +16,8 @@ public class CalculationTests
     [InlineData(2000, 1000, 100.0)]
     public void ProgressPercent_IsCappedAt100(decimal raisedAmount, decimal goalAmount, decimal expectedPercent)
     {
-        // Arrange & Act (Formula per SRS Â§5.3 / CMP-05)
-        var progressPercent = goalAmount > 0
-            ? Math.Min(100m, Math.Round((raisedAmount / goalAmount) * 100, 2))
-            : 0m;
+        // Act
+        var progressPercent = CampaignCalculations.ProgressPercent(raisedAmount, goalAmount);
 
         // Assert
         progressPercent.Should().Be(expectedPercent);
@@ -36,8 +34,8 @@ public class CalculationTests
         var pastEndDate = nowUtc.AddDays(-5);
 
         // Act
-        var futureDaysLeft = Math.Max(0, (int)Math.Ceiling((futureEndDate - nowUtc).TotalDays));
-        var pastDaysLeft = Math.Max(0, (int)Math.Ceiling((pastEndDate - nowUtc).TotalDays));
+        var futureDaysLeft = CampaignCalculations.DaysLeft(futureEndDate, nowUtc);
+        var pastDaysLeft = CampaignCalculations.DaysLeft(pastEndDate, nowUtc);
 
         // Assert
         futureDaysLeft.Should().Be(15);

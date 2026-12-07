@@ -1,5 +1,8 @@
+using DonationHub.Application.Common;
+using DonationHub.Application.Common.Caching;
 using DonationHub.Application.Common.Interfaces;
 using DonationHub.Application.Features.Campaigns.Dtos;
+using DonationHub.Domain.Common;
 using DonationHub.Domain.Common.Errors;
 using DonationHub.Domain.Common.Results;
 using MediatR;
@@ -12,11 +15,23 @@ namespace DonationHub.Application.Features.Campaigns.GetCampaignById;
 /// </summary>
 public sealed class GetCampaignByIdQueryHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<GetCampaignByIdQuery, Result<CampaignPublicDto>>
+    TimeProvider timeProvider,
+    ICacheService? cacheService = null) : IRequestHandler<GetCampaignByIdQuery, Result<CampaignPublicDto>>
 {
     public async Task<Result<CampaignPublicDto>> Handle(GetCampaignByIdQuery request, CancellationToken cancellationToken)
     {
-        var isArabic = request.AcceptLanguage?.Trim().StartsWith("ar", StringComparison.OrdinalIgnoreCase) == true;
+        var isArabic = ContentLanguage.IsArabic(request.AcceptLanguage);
+        var cacheKey = CacheKeys.CampaignById(request.Id, isArabic);
+
+        if (cacheService is not null)
+        {
+            var cached = await cacheService.GetAsync<CampaignPublicDto>(cacheKey, cancellationToken);
+            if (cached is not null)
+            {
+                return Result.Success(cached);
+            }
+        }
+
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
 
         var campaign = await context.Campaigns
@@ -47,14 +62,17 @@ public sealed class GetCampaignByIdQueryHandler(
             Description = campaign.Description,
             GoalAmount = campaign.GoalAmount,
             RaisedAmount = campaign.RaisedAmount,
-            ProgressPercent = campaign.GoalAmount > 0
-                ? Math.Min(100m, Math.Round((campaign.RaisedAmount / campaign.GoalAmount) * 100, 2))
-                : 0m,
-            DaysLeft = Math.Max(0, (int)Math.Ceiling((campaign.EndDate - nowUtc).TotalDays)),
+            ProgressPercent = CampaignCalculations.ProgressPercent(campaign.RaisedAmount, campaign.GoalAmount),
+            DaysLeft = CampaignCalculations.DaysLeft(campaign.EndDate, nowUtc),
             EndDate = campaign.EndDate,
             CategoryId = campaign.CategoryId,
             Status = campaign.Status
         };
+
+        if (cacheService is not null)
+        {
+            await cacheService.SetAsync(cacheKey, dto, cancellationToken: cancellationToken);
+        }
 
         return Result.Success(dto);
     }

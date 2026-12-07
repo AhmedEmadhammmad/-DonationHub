@@ -1,3 +1,4 @@
+using DonationHub.Application.Common.Caching;
 using DonationHub.Application.Common.Interfaces;
 using DonationHub.Application.Features.Campaigns.Dtos;
 using DonationHub.Domain.Common.Errors;
@@ -16,12 +17,14 @@ public sealed class UpdateCampaignCommandHandler(
     IGenericRepository<Campaign> repository,
     IGenericRepository<Category> categoryRepository,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider) : IRequestHandler<UpdateCampaignCommand, Result<CampaignAdminDto>>
+    TimeProvider timeProvider,
+    ICampaignAuthorizationService campaignAuthorizationService,
+    ICacheService? cacheService = null) : IRequestHandler<UpdateCampaignCommand, Result<CampaignAdminDto>>
 {
     public async Task<Result<CampaignAdminDto>> Handle(UpdateCampaignCommand request, CancellationToken cancellationToken)
     {
         var campaign = await repository.GetByIdAsync(request.Id, cancellationToken);
-        if (campaign is null)
+        if (campaign is null || !await campaignAuthorizationService.CanManageCampaignAsync(campaign, cancellationToken))
         {
             return Result.Failure<CampaignAdminDto>(CampaignErrors.NotFound);
         }
@@ -82,6 +85,7 @@ public sealed class UpdateCampaignCommandHandler(
         try
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            await CacheKeys.InvalidateCampaignAsync(cacheService, campaign.Id, cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {

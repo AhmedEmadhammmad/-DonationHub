@@ -1,4 +1,6 @@
+using Asp.Versioning;
 using DonationHub.Api.Extensions;
+using DonationHub.Application.Common.Pagination;
 using DonationHub.Application.Features.Categories.CreateCategory;
 using DonationHub.Application.Features.Categories.DeleteCategory;
 using DonationHub.Application.Features.Categories.Dtos;
@@ -15,7 +17,8 @@ namespace DonationHub.Api.Controllers;
 /// Exposes endpoints for managing and retrieving campaign categories via CQRS slices.
 /// </summary>
 [ApiController]
-[Route("api/v1/categories")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/categories")]
 public class CategoriesController(ISender mediator) : ControllerBase
 {
     /// <summary>
@@ -40,20 +43,25 @@ public class CategoriesController(ISender mediator) : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves all active categories for public browsing (CAT-03).
+    /// Retrieves active categories for public browsing with pagination, search, and sorting (CAT-03, CMP-08).
     /// </summary>
     [HttpGet]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(IReadOnlyList<CategoryDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCategories(CancellationToken cancellationToken) =>
-        (await mediator.Send(new GetCategoriesQuery(), cancellationToken)).ToActionResult(this);
+    [ProducesResponseType(typeof(PagedList<CategoryPublicDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCategories(
+        [FromQuery] int page = PaginationDefaults.DefaultPage,
+        [FromQuery] int pageSize = PaginationDefaults.DefaultPageSize,
+        [FromQuery] string? search = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken cancellationToken = default) =>
+        (await mediator.Send(new GetCategoriesQuery(page, pageSize, search, sortDirection), cancellationToken)).ToActionResult(this);
 
     /// <summary>
     /// Retrieves a single category by identifier (CAT-03).
     /// </summary>
     [HttpGet("{id:guid}", Name = nameof(GetCategoryById))]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(CategoryPublicDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCategoryById(Guid id, CancellationToken cancellationToken) =>
         (await mediator.Send(new GetCategoryByIdQuery(id), cancellationToken)).ToActionResult(this);

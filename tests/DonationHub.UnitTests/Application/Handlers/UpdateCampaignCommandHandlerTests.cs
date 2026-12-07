@@ -17,10 +17,18 @@ public class UpdateCampaignCommandHandlerTests
     private readonly Mock<IGenericRepository<Campaign>> _campaignRepoMock = new();
     private readonly Mock<IGenericRepository<Category>> _categoryRepoMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
+    private readonly Mock<ICampaignAuthorizationService> _campaignAuthMock = new();
     private readonly TimeProvider _timeProvider = TestClock.Create();
 
+    public UpdateCampaignCommandHandlerTests()
+    {
+        _campaignAuthMock
+            .Setup(a => a.CanManageCampaignAsync(It.IsAny<Campaign>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+    }
+
     private UpdateCampaignCommandHandler CreateHandler() =>
-        new(_campaignRepoMock.Object, _categoryRepoMock.Object, _unitOfWorkMock.Object, _timeProvider);
+        new(_campaignRepoMock.Object, _categoryRepoMock.Object, _unitOfWorkMock.Object, _timeProvider, _campaignAuthMock.Object);
 
     [Fact]
     public async Task Handle_WhenCampaignDoesNotExist_ReturnsCampaignNotFound()

@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\src\DonationHub.Domain\DonationHub.Domain.csproj" />
     <ProjectReference Include="..\..\src\DonationHub.Application\DonationHub.Application.csproj" />
     <ProjectReference Include="..\..\src\DonationHub.Infrastructure\DonationHub.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\DonationHub.Api\DonationHub.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +25,7 @@
     <PackageReference Include="Moq" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.Extensions.Localization" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
   </ItemGroup>
 

@@ -243,6 +243,10 @@ namespace DonationHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DonorUserId");
 
+                    b.HasIndex("ReceiptNumber")
+                        .IsUnique()
+                        .HasFilter("[ReceiptNumber] IS NOT NULL");
+
                     b.ToTable("Donations", (string)null);
                 });
 

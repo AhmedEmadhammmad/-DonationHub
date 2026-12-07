@@ -5,6 +5,6 @@ using MediatR;
 namespace DonationHub.Application.Features.Categories.GetCategoryById;
 
 /// <summary>
-/// Query retrieving a single category by its unique identifier (CAT-03).
+/// Query retrieving a single category localized for public access (CAT-03, CMP-11).
 /// </summary>
-public sealed record GetCategoryByIdQuery(Guid Id) : IRequest<Result<CategoryDto>>;
+public sealed record GetCategoryByIdQuery(Guid Id) : IRequest<Result<CategoryPublicDto>>;

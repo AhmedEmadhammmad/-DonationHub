@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Validation.Failed" xml:space="preserve"><value>One or more validation errors occurred.</value></data>
+  <data name="Auth.InvalidCredentials" xml:space="preserve"><value>Invalid email or password.</value></data>
+  <data name="Auth.EmailAlreadyExists" xml:space="preserve"><value>A user with this email already exists.</value></data>
+  <data name="Auth.RefreshTokenInvalid" xml:space="preserve"><value>The refresh token is invalid or expired.</value></data>
+  <data name="Auth.AccountDeactivated" xml:space="preserve"><value>This account has been deactivated.</value></data>
+  <data name="Category.NotFound" xml:space="preserve"><value>Category was not found.</value></data>
+  <data name="Category.HasCampaigns" xml:space="preserve"><value>Cannot delete a category with linked campaigns.</value></data>
+  <data name="Category.DuplicateName" xml:space="preserve"><value>A category with the specified Arabic or English name already exists.</value></data>
+  <data name="Campaign.NotFound" xml:space="preserve"><value>Campaign was not found.</value></data>
+  <data name="Campaign.NotActive" xml:space="preserve"><value>Campaign is completed or expired.</value></data>
+  <data name="Campaign.GoalBelowRaised" xml:space="preserve"><value>Goal cannot be lower than the raised amount.</value></data>
+  <data name="Campaign.EndDateInPast" xml:space="preserve"><value>End date must be in the future.</value></data>
+  <data name="Campaign.ConcurrencyConflict" xml:space="preserve"><value>Concurrent update detected. The campaign has been modified by another process.</value></data>
+  <data name="Donation.NotFound" xml:space="preserve"><value>Donation was not found or not owned.</value></data>
+  <data name="Donation.AmountOutOfRange" xml:space="preserve"><value>Amount is outside the configured donation range.</value></data>
+  <data name="Donation.InvalidState" xml:space="preserve"><value>Donation is already in a final state.</value></data>
+  <data name="Common.RateLimited" xml:space="preserve"><value>Rate limit exceeded.</value></data>
+  <data name="Common.Unauthorized" xml:space="preserve"><value>Authentication is required to access this resource.</value></data>
+  <data name="Common.Forbidden" xml:space="preserve"><value>You do not have permission to access this resource.</value></data>
+  <data name="File.InvalidType" xml:space="preserve"><value>File signature not allowed.</value></data>
+  <data name="File.TooLarge" xml:space="preserve"><value>File exceeds the maximum allowed size.</value></data>
+  <data name="Payment.InvalidSignature" xml:space="preserve"><value>Stripe webhook signature invalid.</value></data>
+  <data name="Idempotency.KeyReusedWithDifferentRequest" xml:space="preserve"><value>Same Idempotency-Key with a different body.</value></data>
+  <data name="Server.UnhandledException" xml:space="preserve"><value>An unexpected error occurred while processing your request.</value></data>
+  <data name="A valid email address is required." xml:space="preserve"><value>A valid email address is required.</value></data>
+  <data name="Arabic category name cannot exceed 100 characters." xml:space="preserve"><value>Arabic category name cannot exceed 100 characters.</value></data>
+  <data name="Arabic category name is required." xml:space="preserve"><value>Arabic category name is required.</value></data>
+  <data name="Arabic description cannot exceed 500 characters." xml:space="preserve"><value>Arabic description cannot exceed 500 characters.</value></data>
+  <data name="Arabic description is required." xml:space="preserve"><value>Arabic description is required.</value></data>
+  <data name="Arabic title cannot exceed 200 characters." xml:space="preserve"><value>Arabic title cannot exceed 200 characters.</value></data>
+  <data name="Arabic title is required." xml:space="preserve"><value>Arabic title is required.</value></data>
+  <data name="Campaign ID is required." xml:space="preserve"><value>Campaign ID is required.</value></data>
+  <data name="Category ID is required." xml:space="preserve"><value>Category ID is required.</value></data>
+  <data name="CreatedByUserId is required." xml:space="preserve"><value>CreatedByUserId is required.</value></data>
+  <data name="Email cannot exceed 256 characters." xml:space="preserve"><value>Email cannot exceed 256 characters.</value></data>
+  <data name="Email is required." xml:space="preserve"><value>Email is required.</value></data>
+  <data name="English category name cannot exceed 100 characters." xml:space="preserve"><value>English category name cannot exceed 100 characters.</value></data>
+  <data name="English category name is required." xml:space="preserve"><value>English category name is required.</value></data>
+  <data name="English description cannot exceed 500 characters." xml:space="preserve"><value>English description cannot exceed 500 characters.</value></data>
+  <data name="English description is required." xml:space="preserve"><value>English description is required.</value></data>
+  <data name="English title cannot exceed 200 characters." xml:space="preserve"><value>English title cannot exceed 200 characters.</value></data>
+  <data name="English title is required." xml:space="preserve"><value>English title is required.</value></data>
+  <data name="Full name cannot exceed 100 characters." xml:space="preserve"><value>Full name cannot exceed 100 characters.</value></data>
+  <data name="Full name is required." xml:space="preserve"><value>Full name is required.</value></data>
+  <data name="Goal amount must be at least 0.01." xml:space="preserve"><value>Goal amount must be at least 0.01.</value></data>
+  <data name="Password is required." xml:space="preserve"><value>Password is required.</value></data>
+  <data name="Password must be at least 8 characters long." xml:space="preserve"><value>Password must be at least 8 characters long.</value></data>
+  <data name="Password must contain at least one digit." xml:space="preserve"><value>Password must contain at least one digit.</value></data>
+  <data name="Password must contain at least one lowercase letter." xml:space="preserve"><value>Password must contain at least one lowercase letter.</value></data>
+  <data name="Password must contain at least one uppercase letter." xml:space="preserve"><value>Password must contain at least one uppercase letter.</value></data>
+  <data name="Preferred language must be either 'en' or 'ar'." xml:space="preserve"><value>Preferred language must be either 'en' or 'ar'.</value></data>
+  <data name="Refresh token is required." xml:space="preserve"><value>Refresh token is required.</value></data>
+  <data name="Role must be either 'Admin' or 'CampaignManager'." xml:space="preserve"><value>Role must be either 'Admin' or 'CampaignManager'.</value></data>
+  <data name="RowVersion concurrency token is required." xml:space="preserve"><value>RowVersion concurrency token is required.</value></data>
+  <data name="Staff role is required." xml:space="preserve"><value>Staff role is required.</value></data>
+  <data name="Temporary password is required." xml:space="preserve"><value>Temporary password is required.</value></data>
+  <data name="User ID is required." xml:space="preserve"><value>User ID is required.</value></data>
+</root>

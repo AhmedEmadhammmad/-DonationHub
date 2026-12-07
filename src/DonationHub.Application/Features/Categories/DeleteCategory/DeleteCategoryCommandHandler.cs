@@ -1,3 +1,4 @@
+using DonationHub.Application.Common.Caching;
 using DonationHub.Application.Common.Interfaces;
 using DonationHub.Domain.Common.Errors;
 using DonationHub.Domain.Common.Results;
@@ -13,7 +14,8 @@ namespace DonationHub.Application.Features.Categories.DeleteCategory;
 public sealed class DeleteCategoryCommandHandler(
     IGenericRepository<Category> repository,
     IAppDbContext context,
-    IUnitOfWork unitOfWork) : IRequestHandler<DeleteCategoryCommand, Result>
+    IUnitOfWork unitOfWork,
+    ICacheService? cacheService = null) : IRequestHandler<DeleteCategoryCommand, Result>
 {
     public async Task<Result> Handle(DeleteCategoryCommand request, CancellationToken cancellationToken)
     {
@@ -37,6 +39,7 @@ public sealed class DeleteCategoryCommandHandler(
 
         repository.Delete(category);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await CacheKeys.InvalidateCategoryAsync(cacheService, category.Id, cancellationToken);
 
         return Result.Success();
     }

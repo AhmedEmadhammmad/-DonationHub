@@ -1,3 +1,4 @@
+using DonationHub.Application.Common.Caching;
 using DonationHub.Application.Common.Interfaces;
 using DonationHub.Application.Features.Categories.Dtos;
 using DonationHub.Domain.Common.Errors;
@@ -15,7 +16,8 @@ public sealed class UpdateCategoryCommandHandler(
     IGenericRepository<Category> repository,
     IAppDbContext context,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider) : IRequestHandler<UpdateCategoryCommand, Result<CategoryDto>>
+    TimeProvider timeProvider,
+    ICacheService? cacheService = null) : IRequestHandler<UpdateCategoryCommand, Result<CategoryDto>>
 {
     public async Task<Result<CategoryDto>> Handle(UpdateCategoryCommand request, CancellationToken cancellationToken)
     {
@@ -46,6 +48,7 @@ public sealed class UpdateCategoryCommandHandler(
 
         repository.Update(category);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await CacheKeys.InvalidateCategoryAsync(cacheService, category.Id, cancellationToken);
 
         var dto = new CategoryDto
         {

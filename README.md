@@ -103,8 +103,9 @@ Navigate to `src/DonationHub.Api` and configure user secrets:
 ```bash
 cd src/DonationHub.Api
 
-# 1. Connection String to SQL Server LocalDB
+# 1. Connection Strings (SQL Server LocalDB & Redis)
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\\mssqllocaldb;Database=DonationHubDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
+dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379"
 
 # 2. JWT Authentication Secrets (section name = "Jwt")
 dotnet user-secrets set "Jwt:SecretKey" "DonationHub_Super_Secret_Key_Sprint1_2026_Minimum_32_Characters!"
@@ -295,12 +296,51 @@ DonationHub Sprint 2 transitions the platform into a use-case-driven architectur
 ### 🎯 Campaigns (`/api/v1/campaigns`)
 | Method | Endpoint | Authorization | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/campaigns` | Anonymous | Retrieve active campaigns (Localized via Accept-Language) |
-| `GET` | `/api/v1/campaigns/success-stories` | Anonymous | Retrieve completed campaigns (Success Stories) |
-| `GET` | `/api/v1/campaigns/{id}` | Anonymous | Retrieve campaign details with computed progress and days left |
-| `POST` | `/api/v1/campaigns` | `Role: Admin` | Create a new campaign (CMP-01) |
-| `PUT` | `/api/v1/campaigns/{id}` | `Role: Admin` | Update campaign with RowVersion optimistic concurrency (CMP-02, CMP-10) |
-| `DELETE` | `/api/v1/campaigns/{id}` | `Role: Admin` | Soft-delete a campaign (Guarded against campaigns with donations) |
+| `GET` | `/api/v1/campaigns` | Anonymous | Retrieve paginated, filtered, and sorted active campaigns (`Accept-Language` localized, `CMP-04`, `CMP-08`, `CMP-11`) |
+| `GET` | `/api/v1/campaigns/success-stories` | Anonymous | Retrieve paginated completed campaigns (Success Stories, `CMP-04`, `CMP-08`) |
+| `GET` | `/api/v1/campaigns/mine` | `Admin`, `CampaignManager` | Retrieve paginated campaigns owned by the current user across all statuses (`CMP-07`, `CMP-08`) |
+| `GET` | `/api/v1/campaigns/{id}` | Anonymous | Retrieve cached campaign details with computed progress and days left (`CMP-05`, `CMP-09`, `CMP-11`) |
+| `GET` | `/api/v1/campaigns/{id}/admin` | `Admin`, `CampaignManager` (Owner) | Retrieve bilingual campaign details & `RowVersion` (`404` if not owner, `CMP-07`) |
+| `POST` | `/api/v1/campaigns` | `Admin`, `CampaignManager` | Create a new campaign (`CMP-01`, `CMP-07`) |
+| `PUT` | `/api/v1/campaigns/{id}` | `Admin`, `CampaignManager` (Owner) | Update campaign with `RowVersion` optimistic concurrency (`CMP-02`, `CMP-07`, `CMP-10`) |
+| `DELETE` | `/api/v1/campaigns/{id}` | `Admin`, `CampaignManager` (Owner) | Soft-delete a campaign (`404` if not owner, `CMP-03`, `CMP-07`) |
+
+### 💳 Donations (`/api/v1`)
+| Method | Endpoint | Authorization | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/campaigns/{campaignId}/donations` | `Donor`, `CampaignManager`, `Admin` (Rate-Limited) | Initiate a `Pending` donation with min/max validation (`422`) and active-campaign check (`409`); returns `201 Created` + `Location` header (`DON-01`, `DON-02`) |
+| `GET` | `/api/v1/donations/mine` | Authenticated | Retrieve paginated donation history for the current donor with localized `CampaignTitle` (`DON-03`, `CMP-08`) |
+| `GET` | `/api/v1/donations/{id}` | Owner, `Admin` | Retrieve one donation by ID; accessing another user's donation returns `404 Donation.NotFound` (`DON-04`) |
+| `GET` | `/api/v1/admin/donations` | `Admin` | Paginated admin donations list with `status`, `campaignId`, `donorId`, `from`, and `to` filters (`DON-05`, `CMP-08`) |
+| `POST` | `/api/v1/admin/donations/{id}/mark-succeeded` | `Admin` *(Temporary Stub — removed in Sprint 5)* | Atomically confirm a pending donation, generate unique `DN-{year}-{6 digits}` receipt, increment `RaisedAmount` safely under concurrency, and auto-complete campaign (`DON-06`..`DON-08`) |
+| `GET` | `/api/v1/campaigns/{campaignId}/donations` | `Admin`, `CampaignManager` (Owner) | Retrieve paginated campaign donations (`404` if not owner, `CMP-07`, `CMP-08`) |
+
+### 🛡️ Sprint 3 Production Hardening & Architecture Decisions
+- **Resource-Based Authorization (`CMP-07`):** `CampaignOwnershipRequirement` & `CampaignOwnershipHandler` invoked via `IAuthorizationService.AuthorizeAsync` after loading the campaign; returns `404 Campaign.NotFound` (not `403`) to prevent IDOR enumeration.
+- **Concurrency-Safe `RaisedAmount` & Atomic Success Flow (`DON-07`, `DON-08`):** Wrapped in an explicit `IUnitOfWork.BeginTransactionAsync()` transaction. Concurrency is protected via EF Core optimistic locking (`Campaign.RowVersion`) with up to 3 automatic retries on `DbUpdateConcurrencyException` so domain invariants (`Campaign.RegisterSuccessfulDonation`, auto-completion when `RaisedAmount >= GoalAmount`) remain encapsulated inside the entity rather than bypassed via raw SQL `ExecuteUpdateAsync`.
+- **Unique `ReceiptNumber` (`DN-{year}-{6 digits}`):** Backed by a database Unique Index with rollback-and-retry on `DbUpdateException` using a cryptographic offset on collision (never relying on an in-memory counter or naive `MAX + 1`).
+- **Database-Level Pagination, Filtering & Whitelist Sorting (`CMP-08`):** `PagedList<T>` returns `{ items, page, pageSize, totalCount, totalPages }` with default `pageSize = 20` and max `50`, executing `CountAsync`, `Skip`, and `Take` in SQL with language-aware title search and deterministic `ThenBy(Id)` whitelist sorting.
+- **Bilingual Localization (`CMP-11`):** `IStringLocalizer<SharedMessages>` + `.resx` (`en` default, `ar` via `Accept-Language`) localizing ProblemDetails errors, FluentValidation messages, and public DTOs while keeping admin/manager endpoints bilingual.
+- **API Versioning (`v1`), Rate Limiting & CORS:** URL-segment versioning (`/api/v1/...`), named rate-limit policies (`global`: 100/min per IP, `auth`: 10/min per IP, `donations`: 20/min per user returning `429` + `Retry-After` + `Common.RateLimited`), and named CORS policy driven by `CorsOptions`.
+
+### 🗄️ Cache Invalidation Strategy (`CMP-09`)
+- **Providers:** `ICacheService` in `Application` backed by `MemoryCacheService` (`IMemoryCache`) by default, and switchable to `DistributedCacheService` (`IDistributedCache` + Redis via `AddStackExchangeRedisCache`) by setting `Caching:UseRedis = true` and `ConnectionStrings:Redis` (via `user-secrets` or environment variables).
+- **Running Redis Locally (Docker):**
+  ```bash
+  docker run -d --name redis -p 6379:6379 redis:alpine
+  docker ps
+  docker logs redis
+  ```
+- **Cached Keys & Expirations (from `CachingOptions`):**
+  - Campaign details: `campaigns:{id}:{ar|en}` — Absolute `5 min`, Sliding `2 min`.
+  - Category details: `categories:{id}:{ar|en}` — Absolute `15 min`, Sliding `5 min`.
+  - Public campaign lists & success stories: `campaigns:list:v={ver}:{ar|en}:page=...:size=...:cat=...:status=...:search=...:sort=...` — Absolute `5 min`, Sliding `2 min`.
+  - Categories list: `categories:list:v={ver}:{ar|en}:page=...:size=...:search=...:sort=...` — Absolute `15 min`, Sliding `5 min`.
+  - **User-specific endpoints** (`GET /donations/mine`, `GET /campaigns/mine`, `GET /donations/{id}`) are **never** cached under shared keys.
+- **Invalidation Rules (Version-Token Strategy for `IDistributedCache`):**
+  - On **Campaign Create**: bump `campaigns:list:version` (immediately invalidates all parameterized list & success-story pages across both languages).
+  - On **Campaign Update / Delete / Donation Mark-Succeeded**: remove `campaigns:{id}:ar` and `campaigns:{id}:en`, AND bump `campaigns:list:version`.
+  - On **Category Create / Update / Delete**: remove `categories:{id}:ar` and `categories:{id}:en` (on update/delete) AND bump `categories:list:version`.
 
 ---
 
@@ -310,7 +350,7 @@ The unit testing project is executed via:
 ```bash
 dotnet test tests/DonationHub.UnitTests/DonationHub.UnitTests.csproj
 ```
-Results: **69 tests passing (0 failures, 0 skipped)**.
+Results: **110 tests passing (0 failures, 0 skipped)** (`0 Warning(s), 0 Error(s)`).
 
 ---
 
@@ -318,4 +358,5 @@ Results: **69 tests passing (0 failures, 0 skipped)**.
 
 - **Sprint 1 Submission:** Delivery tag `sprint-1`.
 - **Sprint 2 Submission:** Delivery tag `sprint-2`.
+- **Sprint 3 Submission:** Delivery tag `sprint-3`.
 - **Commit History:** Follows [Conventional Commits](https://www.conventionalcommits.org/) standards.

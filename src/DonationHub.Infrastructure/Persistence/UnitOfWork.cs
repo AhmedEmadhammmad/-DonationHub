@@ -87,6 +87,8 @@ public class UnitOfWork : IUnitOfWork
         }
         finally
         {
+            _context.ChangeTracker.Clear();
+
             if (_currentTransaction is not null)
             {
                 await _currentTransaction.DisposeAsync();

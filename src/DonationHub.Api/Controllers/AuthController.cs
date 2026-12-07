@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using Asp.Versioning;
 using DonationHub.Api.Extensions;
+using DonationHub.Application.Common.Options;
 using DonationHub.Application.Features.Auth.Dtos;
 using DonationHub.Application.Features.Auth.GetCurrentUser;
 using DonationHub.Application.Features.Auth.Login;
@@ -9,6 +11,7 @@ using DonationHub.Application.Features.Auth.RegisterDonor;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DonationHub.Api.Controllers;
 
@@ -16,7 +19,8 @@ namespace DonationHub.Api.Controllers;
 /// Exposes authentication HTTP endpoints including registration, login, token refresh, revocation, and profile retrieval via CQRS.
 /// </summary>
 [ApiController]
-[Route("api/v1/auth")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/auth")]
 public class AuthController(ISender mediator) : ControllerBase
 {
     /// <summary>
@@ -24,6 +28,7 @@ public class AuthController(ISender mediator) : ControllerBase
     /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitOptions.AuthPolicy)]
     [ProducesResponseType(typeof(AuthUserDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -42,6 +47,7 @@ public class AuthController(ISender mediator) : ControllerBase
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitOptions.AuthPolicy)]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -56,6 +62,7 @@ public class AuthController(ISender mediator) : ControllerBase
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitOptions.AuthPolicy)]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

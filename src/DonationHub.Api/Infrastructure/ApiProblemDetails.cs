@@ -1,19 +1,35 @@
 using System.Diagnostics;
+using DonationHub.Application.Resources;
 using DonationHub.Domain.Common.Results;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 
 namespace DonationHub.Api.Infrastructure;
 
 /// <summary>
 /// Single place that builds RFC 9457 ProblemDetails payloads with the DonationHub
 /// <c>code</c>, <c>traceId</c> and optional field-level <c>errors</c> extensions.
-/// Used by Result mapping, model-binding failures and authentication challenges so
-/// every error response has the same shape.
+/// Translates error messages at the API edge using <see cref="IStringLocalizer{SharedMessages}"/>.
 /// </summary>
 public static class ApiProblemDetails
 {
     /// <summary>Media type required by RFC 9457.</summary>
     public const string ContentType = "application/problem+json";
+
+    /// <summary>
+    /// Builds an <see cref="ObjectResult"/> for a catalogue error, localizing its message when a localizer is available.
+    /// </summary>
+    public static ObjectResult ToObjectResult(Error error, HttpContext httpContext)
+    {
+        var localizer = httpContext.RequestServices.GetService<IStringLocalizer<SharedMessages>>();
+        var problemDetails = Build(error, error.ValidationErrors, ResolveTraceId(httpContext), localizer);
+
+        return new ObjectResult(problemDetails)
+        {
+            StatusCode = problemDetails.Status,
+            ContentTypes = { ContentType }
+        };
+    }
 
     /// <summary>
     /// Builds an <see cref="ObjectResult"/> for a catalogue error.
@@ -34,7 +50,8 @@ public static class ApiProblemDetails
     /// </summary>
     public static Task WriteAsync(HttpContext httpContext, Error error, CancellationToken cancellationToken = default)
     {
-        var problemDetails = Build(error, error.ValidationErrors, ResolveTraceId(httpContext));
+        var localizer = httpContext.RequestServices.GetService<IStringLocalizer<SharedMessages>>();
+        var problemDetails = Build(error, error.ValidationErrors, ResolveTraceId(httpContext), localizer);
 
         httpContext.Response.StatusCode = problemDetails.Status ?? StatusCodes.Status500InternalServerError;
         httpContext.Response.ContentType = ContentType;
@@ -48,15 +65,26 @@ public static class ApiProblemDetails
     public static ProblemDetails Build(
         Error error,
         IReadOnlyDictionary<string, string[]>? validationErrors,
-        string? traceId)
+        string? traceId,
+        IStringLocalizer<SharedMessages>? localizer = null)
     {
         var statusCode = (int)error.Type;
+        var title = error.Message;
+
+        if (localizer is not null)
+        {
+            var localized = localizer[error.Code];
+            if (!localized.ResourceNotFound)
+            {
+                title = localized.Value;
+            }
+        }
 
         var problemDetails = new ProblemDetails
         {
             Status = statusCode,
             Type = $"https://httpstatuses.io/{statusCode}",
-            Title = error.Message
+            Title = title
         };
 
         problemDetails.Extensions["code"] = error.Code;

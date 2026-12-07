@@ -1,4 +1,6 @@
 using DonationHub.Application.Common.Interfaces;
+using DonationHub.Application.Common.Options;
+using DonationHub.Infrastructure.Caching;
 using DonationHub.Infrastructure.Persistence;
 using DonationHub.Infrastructure.Persistence.Interceptors;
 using DonationHub.Infrastructure.Persistence.Repositories;
@@ -40,6 +42,45 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+
+        services.AddCachingServices(configuration);
+
+        return services;
+    }
+
+    private static IServiceCollection AddCachingServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.AddOptions<CachingOptions>()
+            .Bind(configuration.GetSection(CachingOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        var cachingOptions = configuration
+            .GetSection(CachingOptions.SectionName)
+            .Get<CachingOptions>() ?? new CachingOptions();
+
+        var redisConnectionString = configuration.GetConnectionString("Redis");
+
+        if (cachingOptions.UseRedis && !string.IsNullOrWhiteSpace(redisConnectionString))
+        {
+            var effectiveRedisConfig = redisConnectionString.Contains("abortConnect", StringComparison.OrdinalIgnoreCase)
+                ? redisConnectionString
+                : $"{redisConnectionString},abortConnect=false";
+
+            services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = effectiveRedisConfig;
+                options.InstanceName = cachingOptions.InstanceName;
+            });
+            services.AddSingleton<ICacheService, DistributedCacheService>();
+        }
+        else
+        {
+            services.AddMemoryCache();
+            services.AddSingleton<ICacheService, MemoryCacheService>();
+        }
 
         return services;
     }

@@ -31,6 +31,9 @@ public class DonationConfiguration : IEntityTypeConfiguration<Donation>
         builder.Property(d => d.ReceiptNumber)
             .HasMaxLength(100);
 
+        builder.HasIndex(d => d.ReceiptNumber)
+            .IsUnique();
+
         builder.Property(d => d.ReceiptFileName)
             .HasMaxLength(500);
 

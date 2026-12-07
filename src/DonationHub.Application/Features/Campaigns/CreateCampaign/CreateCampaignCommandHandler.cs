@@ -1,3 +1,4 @@
+using DonationHub.Application.Common.Caching;
 using DonationHub.Application.Common.Interfaces;
 using DonationHub.Application.Features.Campaigns.Dtos;
 using DonationHub.Domain.Common.Errors;
@@ -14,7 +15,8 @@ public sealed class CreateCampaignCommandHandler(
     IGenericRepository<Campaign> repository,
     IGenericRepository<Category> categoryRepository,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider) : IRequestHandler<CreateCampaignCommand, Result<CampaignAdminDto>>
+    TimeProvider timeProvider,
+    ICacheService? cacheService = null) : IRequestHandler<CreateCampaignCommand, Result<CampaignAdminDto>>
 {
     public async Task<Result<CampaignAdminDto>> Handle(CreateCampaignCommand request, CancellationToken cancellationToken)
     {
@@ -45,6 +47,7 @@ public sealed class CreateCampaignCommandHandler(
 
         await repository.AddAsync(campaign, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await CacheKeys.InvalidateCampaignsListAsync(cacheService, cancellationToken);
 
         var dto = new CampaignAdminDto
         {

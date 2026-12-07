@@ -17,7 +17,7 @@ public static class ResultExtensions
             return controller.NoContent();
         }
 
-        return ApiProblemDetails.ToObjectResult(result.Error, ApiProblemDetails.ResolveTraceId(controller.HttpContext));
+        return ApiProblemDetails.ToObjectResult(result.Error, controller.HttpContext);
     }
 
     public static IActionResult ToActionResult<T>(this Result<T> result, ControllerBase controller)
@@ -27,7 +27,7 @@ public static class ResultExtensions
             return controller.Ok(result.Value);
         }
 
-        return ApiProblemDetails.ToObjectResult(result.Error, ApiProblemDetails.ResolveTraceId(controller.HttpContext));
+        return ApiProblemDetails.ToObjectResult(result.Error, controller.HttpContext);
     }
 
     public static IActionResult ToCreatedAtActionResult<T>(
@@ -41,6 +41,6 @@ public static class ResultExtensions
             return controller.CreatedAtAction(actionName, routeValues, result.Value);
         }
 
-        return ApiProblemDetails.ToObjectResult(result.Error, ApiProblemDetails.ResolveTraceId(controller.HttpContext));
+        return ApiProblemDetails.ToObjectResult(result.Error, controller.HttpContext);
     }
 }

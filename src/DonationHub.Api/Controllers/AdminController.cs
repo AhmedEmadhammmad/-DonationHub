@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using DonationHub.Api.Extensions;
 using DonationHub.Application.Features.Auth.CreateStaff;
 using DonationHub.Application.Features.Auth.Dtos;
@@ -11,7 +12,8 @@ namespace DonationHub.Api.Controllers;
 /// Exposes administrative endpoints restricted to users with the Admin role via CQRS commands.
 /// </summary>
 [ApiController]
-[Route("api/v1/admin")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/admin")]
 [Authorize(Roles = "Admin")]
 public class AdminController(ISender mediator) : ControllerBase
 {

@@ -169,6 +169,23 @@ public class Campaign : ISoftDeletable
         }
     }
 
+    /// <summary>
+    /// Records a late confirmed payment after the campaign expired or completed, preserving financial accuracy.
+    /// </summary>
+    public void RegisterLateDonation(decimal donationAmount, DateTime nowUtc)
+    {
+        if (donationAmount <= 0)
+            throw new DomainException("Donation amount must be strictly greater than zero.");
+
+        RaisedAmount = decimal.Round(RaisedAmount + donationAmount, 2, MidpointRounding.AwayFromZero);
+        UpdatedAt = nowUtc;
+
+        if (RaisedAmount >= GoalAmount && Status == CampaignStatus.Active)
+        {
+            Status = CampaignStatus.Completed;
+        }
+    }
+
 
     public void UpdateGoalAmount(decimal newGoalAmount, DateTime nowUtc)
     {

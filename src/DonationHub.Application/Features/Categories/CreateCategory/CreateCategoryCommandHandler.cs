@@ -1,3 +1,4 @@
+using DonationHub.Application.Common.Caching;
 using DonationHub.Application.Common.Interfaces;
 using DonationHub.Application.Features.Categories.Dtos;
 using DonationHub.Domain.Common.Errors;
@@ -15,7 +16,8 @@ public sealed class CreateCategoryCommandHandler(
     IGenericRepository<Category> repository,
     IAppDbContext context,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider) : IRequestHandler<CreateCategoryCommand, Result<CategoryDto>>
+    TimeProvider timeProvider,
+    ICacheService? cacheService = null) : IRequestHandler<CreateCategoryCommand, Result<CategoryDto>>
 {
     public async Task<Result<CategoryDto>> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
     {
@@ -41,6 +43,7 @@ public sealed class CreateCategoryCommandHandler(
 
         await repository.AddAsync(category, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await CacheKeys.InvalidateCategoriesListAsync(cacheService, cancellationToken);
 
         var dto = new CategoryDto
         {

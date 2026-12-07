@@ -1,4 +1,7 @@
+using DonationHub.Application.Common;
+using DonationHub.Application.Common.Caching;
 using DonationHub.Application.Common.Interfaces;
+using DonationHub.Application.Common.Pagination;
 using DonationHub.Application.Features.Campaigns.Dtos;
 using DonationHub.Domain.Common.Results;
 using DonationHub.Domain.Enums;
@@ -8,48 +11,62 @@ using Microsoft.EntityFrameworkCore;
 namespace DonationHub.Application.Features.Campaigns.GetSuccessStories;
 
 /// <summary>
-/// Handles retrieving completed campaigns for public success stories via direct AsNoTracking (CMP-04).
+/// Handles retrieving paginated, filtered, and sorted completed campaigns with language-aware caching (CMP-04, CMP-08, CMP-09).
 /// </summary>
 public sealed class GetSuccessStoriesQueryHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<GetSuccessStoriesQuery, Result<IReadOnlyList<CampaignPublicDto>>>
+    ICacheService? cacheService = null) : IRequestHandler<GetSuccessStoriesQuery, Result<PagedList<CampaignPublicDto>>>
 {
-    public async Task<Result<IReadOnlyList<CampaignPublicDto>>> Handle(GetSuccessStoriesQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedList<CampaignPublicDto>>> Handle(GetSuccessStoriesQuery request, CancellationToken cancellationToken)
     {
-        var isArabic = request.AcceptLanguage?.Trim().StartsWith("ar", StringComparison.OrdinalIgnoreCase) == true;
-        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var isArabic = ContentLanguage.IsArabic(request.AcceptLanguage);
+        var (page, pageSize) = PaginationDefaults.Normalize(request.Page, request.PageSize);
 
-        var campaigns = await context.Campaigns
+        string? cacheKey = null;
+        if (cacheService is not null)
+        {
+            var version = await CacheKeys.GetCampaignsListVersionAsync(cacheService, cancellationToken);
+            cacheKey = CacheKeys.SuccessStoriesList(
+                version, isArabic, page, pageSize,
+                request.CategoryId, request.Search, request.SortBy, request.SortDirection);
+
+            var cached = await cacheService.GetAsync<PagedList<CampaignPublicDto>>(cacheKey, cancellationToken);
+            if (cached is not null)
+            {
+                return Result.Success(cached);
+            }
+        }
+
+        var query = context.Campaigns
             .AsNoTracking()
             .Where(c => c.Status == CampaignStatus.Completed)
-            .OrderByDescending(c => c.UpdatedAt ?? c.CreatedAt)
-            .Select(c => new
+            .ApplyCampaignFilters(request.CategoryId, request.Search, isArabic)
+            .ApplyCampaignSorting(request.SortBy, request.SortDirection, defaultSortBy: "updatedat", defaultDescending: true)
+            .Select(c => new CampaignPublicDto
             {
-                c.Id,
+                Id = c.Id,
                 Title = isArabic ? c.TitleAr : c.TitleEn,
                 Description = isArabic ? c.DescriptionAr : c.DescriptionEn,
-                c.GoalAmount,
-                c.RaisedAmount,
-                c.EndDate,
-                c.CategoryId,
+                GoalAmount = c.GoalAmount,
+                RaisedAmount = c.RaisedAmount,
+                ProgressPercent = 100m,
+                DaysLeft = 0,
+                EndDate = c.EndDate,
+                CategoryId = c.CategoryId,
                 Status = c.Status.ToString()
-            })
-            .ToListAsync(cancellationToken);
+            });
 
-        var result = campaigns.Select(c => new CampaignPublicDto
+        var paged = await PagedList<CampaignPublicDto>.CreateAsync(
+            query,
+            page,
+            pageSize,
+            cancellationToken);
+
+        if (cacheService is not null && cacheKey is not null)
         {
-            Id = c.Id,
-            Title = c.Title,
-            Description = c.Description,
-            GoalAmount = c.GoalAmount,
-            RaisedAmount = c.RaisedAmount,
-            ProgressPercent = 100m,
-            DaysLeft = 0,
-            EndDate = c.EndDate,
-            CategoryId = c.CategoryId,
-            Status = c.Status
-        }).ToList();
+            await cacheService.SetAsync(cacheKey, paged, cancellationToken: cancellationToken);
+        }
 
-        return Result.Success<IReadOnlyList<CampaignPublicDto>>(result);
+        return Result.Success(paged);
     }
 }
